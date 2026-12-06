@@ -25,6 +25,7 @@ async function askSessionName() {
   // DialogV2가 내용을 <form>으로 감싸므로 안에는 form을 다시 쓰지 않는다.
   // 콜백이 null·undefined를 돌려주면 DialogV2는 버튼 이름("cancel")을 대신 돌려주므로, 취소는 false로 돌려준다.
   const result = await foundry.applications.api.DialogV2.wait({
+    classes: ["gsl-dialog-app"],
     window: { title: game.i18n.localize("GSL.Dialog.startTitle") },
     content: `<div class="gsl-dialog"><div class="form-group">
         <label>${game.i18n.localize("GSL.Dialog.startLabel")}</label>
@@ -46,12 +47,38 @@ async function askSessionName() {
 }
 
 // 버튼을 빠르게 두 번 눌러 시작·종료가 두 번 기록되는 것을 막는다.
+// 2026-12-06 세션: 버튼을 눌러도 반응이 없었다는 보고 — 이전 창이 화면 뒤(떼어낸 채팅 창 등)에 열려 있으면
+// pending이 계속 true라 아무 일도 일어나지 않았다. 이제는 안내를 띄우고, 열린 창을 앞으로 가져오고,
+// 1분이 지나면 막힘을 풀어 다시 시도할 수 있게 한다.
 let pending = false;
+let pendingSince = 0;
+const PENDING_LIMIT_MS = 60_000;
+
+function isBusy() {
+  if (pending && Date.now() - pendingSince > PENDING_LIMIT_MS) pending = false;
+  if (!pending) return false;
+  ui.notifications.info(game.i18n.localize("GSL.Notify.busy"));
+  for (const app of foundry.applications.instances.values()) {
+    if (app.options?.classes?.includes("gsl-dialog-app")) app.bringToFront?.();
+  }
+  return true;
+}
+
+function setPending(v) {
+  pending = v;
+  pendingSince = v ? Date.now() : 0;
+}
+
+function reportFailure(label, err) {
+  console.error(`gm-session-log | ${label} 실패`, err);
+  ui.notifications.error(game.i18n.format("GSL.Notify.failed", { label, error: err?.message ?? String(err) }));
+}
 
 export async function startRecording(nameArg) {
-  if (!game.user.isGM || pending) return;
+  if (!game.user.isGM) return;
+  if (isBusy()) return;
   if (isRecording()) return ui.notifications.warn(game.i18n.localize("GSL.Notify.alreadyRecording"));
-  pending = true;
+  setPending(true);
   try {
     const name = nameArg?.trim() || await askSessionName();
     if (!name || isRecording()) return;
@@ -60,23 +87,30 @@ export async function startRecording(nameArg) {
     await game.settings.set(MODULE_ID, "recordingState", {
       active: true, sessionId, name, startedAt: msg?.timestamp ?? Date.now()
     });
+    ui.notifications.info(game.i18n.format("GSL.Notify.started", { name }));
+  } catch (err) {
+    reportFailure(game.i18n.localize("GSL.Bar.start"), err);
   } finally {
-    pending = false;
+    setPending(false);
   }
 }
 
 export async function stopRecording() {
-  if (!game.user.isGM || pending) return;
+  if (!game.user.isGM) return;
+  if (isBusy()) return;
   const state = getSetting("recordingState");
   if (!state?.active) return ui.notifications.warn(game.i18n.localize("GSL.Notify.notRecording"));
-  pending = true;
+  setPending(true);
   try {
     await postGmLog(`■ 기록 종료 — ${state.name}`, {
       kind: "marker", action: "end", sessionId: state.sessionId, name: state.name
     });
     await game.settings.set(MODULE_ID, "recordingState", { active: false, lastSessionId: state.sessionId });
+  } catch (err) {
+    reportFailure(game.i18n.localize("GSL.Bar.stop"), err);
+    return;
   } finally {
-    pending = false;
+    setPending(false);
   }
 
   const yes = await foundry.applications.api.DialogV2.confirm({
@@ -153,15 +187,16 @@ export function onChatCommand(chatLog, message) {
   if (!game.user?.isGM || !isEnabled()) return;
   const text = String(message ?? "").trim();
   let m;
-  if ((m = text.match(/^\/기록시작(?:\s+(.+))?$/))) {
+  // "/기록 시작"처럼 띄어 써도 받는다(2026-12-06 세션에서 빨간 '명령 없음' 오류가 났다)
+  if ((m = text.match(/^\/기록\s*시작(?:\s+(.+))?$/))) {
     startRecording(m[1]);
     return false;
   }
-  if (/^\/기록종료\s*$/.test(text)) {
+  if (/^\/기록\s*종료\s*$/.test(text)) {
     stopRecording();
     return false;
   }
-  if (/^\/기록추출\s*$/.test(text)) {
+  if (/^\/기록\s*추출\s*$/.test(text)) {
     exportFn?.();
     return false;
   }

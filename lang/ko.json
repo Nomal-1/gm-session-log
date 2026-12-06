@@ -19,12 +19,10 @@
   "GSL.Setting.imageMode.original": "원본 유지",
   "GSL.Setting.includeJson.name": "추출에 JSON 함께 넣기",
   "GSL.Setting.includeJson.hint": "zip에 세션기록.json(메시지 원자료)을 함께 넣습니다.",
-
   "GSL.Bar.start": "● 기록 시작",
   "GSL.Bar.stop": "■ 기록 종료",
   "GSL.Bar.export": "⤓ 추출",
   "GSL.Bar.idle": "기록 꺼짐",
-
   "GSL.Dialog.startTitle": "세션 기록 시작",
   "GSL.Dialog.startLabel": "세션 이름 (비워 두면 오늘 날짜)",
   "GSL.Dialog.startButton": "기록 시작",
@@ -34,11 +32,13 @@
   "GSL.Dialog.pickLabel": "세션",
   "GSL.Dialog.pickButton": "추출",
   "GSL.Dialog.cancel": "취소",
-
   "GSL.Notify.alreadyRecording": "이미 기록 중입니다.",
   "GSL.Notify.notRecording": "기록 중이 아닙니다.",
   "GSL.Notify.noSession": "기록 시작 표시가 없습니다. 먼저 '● 기록 시작'을 눌러 주세요.",
   "GSL.Notify.exportBusy": "이미 추출 중입니다.",
   "GSL.Notify.exportDone": "세션 기록을 내려받았습니다.",
-  "GSL.Notify.exportFail": "추출 중 오류가 났습니다. F12 콘솔을 확인해 주세요."
+  "GSL.Notify.exportFail": "추출 중 오류가 났습니다. F12 콘솔을 확인해 주세요.",
+  "GSL.Notify.busy": "기록 창이 이미 열려 있습니다. 다른 창 뒤에 가려져 있을 수 있으니 확인해 주세요(1분이 지나면 다시 누를 수 있습니다).",
+  "GSL.Notify.failed": "{label} 실패: {error} (F12 콘솔에 자세한 내용)",
+  "GSL.Notify.started": "기록을 시작했습니다: {name}"
 }
