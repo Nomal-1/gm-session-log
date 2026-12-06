@@ -1,5 +1,8 @@
 /* 채팅 탭 상단 막대 (GM 화면에만 생김) */
 .gsl-bar {
+  /* v14: #ui-right·#sidebar·#chat이 pointer-events: none이라 막대가 마우스 클릭을 받지 못했다
+     (스크립트 click()은 되어서 시험에서 놓침 — 2026-12-06 세션 1에서 '기록 시작 버튼 무반응') */
+  pointer-events: all;
   display: flex;
   align-items: center;
   gap: 4px;
