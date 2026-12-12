@@ -7,7 +7,7 @@
  * This file only reads actors; it never changes them.
  */
 
-import { kstDate, kstTime } from "./common.js";
+import { kstDate, kstTime, htmlToText } from "./common.js";
 
 const ABILITIES = [
   ["str", "근력"], ["dex", "민첩"], ["con", "체력"],
@@ -63,7 +63,7 @@ function actorSnapshot(actor, user) {
     equipment: actor.items.filter(i => i.type === "equipment")
       .map(i => ({ name: i.name, qty: num(i.system?.quantity) ?? 1, uses: num(i.system?.uses) }))
       .sort((a, b) => a.name.localeCompare(b.name, "ko")),
-    bonds: itemNames(actor, "bond")
+    bonds: actor.items.filter(i => i.type === "bond").map(i => htmlToText(i.name)).filter(Boolean)
   };
 }
 
