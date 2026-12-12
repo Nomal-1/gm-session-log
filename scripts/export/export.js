@@ -8,6 +8,7 @@ import { MODULE_ID, getSetting, moduleFlags, kstDate, kstTime, safeFileName, esc
 import { planAssets, collectAssets } from "./assets.js";
 import { buildRecords, renderSessionMd, renderAssetListMd, renderJson } from "./chat-format.js";
 import { makeZip, downloadBlob } from "./zip.js";
+import { takeSnapshot, renderCharacterMd } from "../pc-snapshot.js";
 
 let busy = false;
 
@@ -109,6 +110,27 @@ function formatSize(bytes) {
   return `${Math.max(1, Math.round(bytes / 1024))}KB`;
 }
 
+/* ---------------- 캐릭터 변화 ---------------- */
+
+/**
+ * Start snapshot from the start marker; end snapshot from the end marker,
+ * or the current state when the session is still being recorded.
+ * Sessions recorded before this feature have no snapshot and get no file.
+ */
+function characterChanges(session) {
+  try {
+    const startSnap = moduleFlags(session.start)?.snapshot ?? null;
+    if (!startSnap) return null;
+    let endSnap = session.end ? moduleFlags(session.end)?.snapshot ?? null : null;
+    const endIsNow = !endSnap && session.inProgress;
+    if (endIsNow) endSnap = takeSnapshot();
+    return renderCharacterMd(session, startSnap, endSnap, endIsNow);
+  } catch (err) {
+    console.error(`${MODULE_ID} | 캐릭터 변화 만들기 실패`, err);
+    return null;
+  }
+}
+
 /* ---------------- 실행 ---------------- */
 
 export async function runExport({ sessionId } = {}) {
@@ -147,6 +169,8 @@ export async function runExport({ sessionId } = {}) {
       { path: "자료목록.md", data: renderAssetListMd(session, plan.entries) },
       ...files
     ];
+    const characterMd = characterChanges(session);
+    if (characterMd) zipFiles.splice(2, 0, { path: "캐릭터변화.md", data: characterMd });
     if (getSetting("includeJson")) {
       zipFiles.push({ path: "세션기록.json", data: renderJson(session, records, plan.entries, exportedAt) });
     }

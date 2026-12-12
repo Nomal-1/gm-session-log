@@ -22,6 +22,8 @@ export function registerSettings({ onRecordingStateChange } = {}) {
   bool("logJournalShow", true);
   bool("logJournalPerm", true);
   bool("logToken", true);
+  bool("logNpcExit", true);
+  bool("pcSnapshot", true);
   bool("onlyWhileRecording", true);
 
   game.settings.register(MODULE_ID, "imageMode", {

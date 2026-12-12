@@ -286,8 +286,64 @@ function onCreateToken(tokenDoc, options, userId) {
 }
 
 function onUpdateToken(tokenDoc, changes, options, userId) {
-  if (userId !== game.user.id || changes.hidden !== false) return;
-  logToken(tokenDoc, "(숨김 해제)");
+  if (userId !== game.user.id) return;
+  if (changes.hidden === false) logToken(tokenDoc, "(숨김 해제)");
+  else if (changes.hidden === true && tokenDoc.actor?.type === "npc" && tokenDoc.parent?.active) {
+    logNpcExit(tokenDoc, "(숨김)");
+  }
+}
+
+/* ---------------- NPC 퇴장·쓰러짐 ---------------- */
+
+/** NPC token that players could see on the active scene. */
+function visibleNpcToken(tokenDoc) {
+  return tokenDoc?.actor?.type === "npc" && tokenDoc.parent?.active && !tokenDoc.hidden;
+}
+
+function logNpcExit(tokenDoc, how) {
+  if (!shouldLog("logNpcExit")) return;
+  safely("NPC 퇴장", () => postGmLog(`NPC 퇴장${how}: ${tokenDoc.name}`, {
+    kind: "event",
+    type: "token-exit",
+    title: tokenDoc.name,
+    uuid: tokenDoc.uuid,
+    actorUuid: tokenDoc.actor?.uuid ?? null,
+    targets: ALL
+  }));
+}
+
+function onDeleteToken(tokenDoc, options, userId) {
+  if (userId !== game.user.id || !visibleNpcToken(tokenDoc)) return;
+  logNpcExit(tokenDoc, "");
+}
+
+function onPreUpdateActor(actor, changes, options) {
+  if (actor.type !== "npc") return;
+  if (foundry.utils.getProperty(changes, "system.attributes.hp.value") === undefined) return;
+  options.gslPrevHp = Number(actor.system?.attributes?.hp?.value);
+}
+
+/**
+ * HP of a visible NPC on the active scene drops from above 0 to 0 or below.
+ * Damage applied for a player goes through the GM's client, so the active GM writes the line.
+ */
+function onUpdateActor(actor, changes, options) {
+  if (actor.type !== "npc" || !(options.gslPrevHp > 0)) return;
+  if (game.users.activeGM?.id !== game.user.id) return;
+  const hp = Number(actor.system?.attributes?.hp?.value);
+  if (!(hp <= 0)) return;
+  if (!shouldLog("logNpcExit")) return;
+  const tokens = actor.isToken ? [actor.token] : actor.getActiveTokens(false, true);
+  const token = tokens.find(t => visibleNpcToken(t));
+  if (!token) return;
+  safely("NPC 쓰러짐", () => postGmLog(`NPC 쓰러짐: ${token.name} (HP ${options.gslPrevHp} → ${hp})`, {
+    kind: "event",
+    type: "npc-down",
+    title: token.name,
+    uuid: token.uuid,
+    actorUuid: actor.uuid,
+    targets: ALL
+  }));
 }
 
 /* ---------------- 시작 ---------------- */
@@ -297,6 +353,9 @@ export function initEventLog() {
   Hooks.on("updateScene", onUpdateScene);
   Hooks.on("createToken", onCreateToken);
   Hooks.on("updateToken", onUpdateToken);
+  Hooks.on("deleteToken", onDeleteToken);
+  Hooks.on("preUpdateActor", onPreUpdateActor);
+  Hooks.on("updateActor", onUpdateActor);
   wrapShareImage();
   wrapJournalShow();
   wrapJournalOwnership();

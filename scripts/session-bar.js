@@ -9,6 +9,7 @@
 import {
   MODULE_ID, getSetting, isEnabled, isRecording, postGmLog, kstDate, formatDuration, escapeHtml
 } from "./common.js";
+import { takeSnapshot } from "./pc-snapshot.js";
 
 let exportFn = null;
 let timer = null;
@@ -74,6 +75,10 @@ function reportFailure(label, err) {
   ui.notifications.error(game.i18n.format("GSL.Notify.failed", { label, error: err?.message ?? String(err) }));
 }
 
+function snapshotIfEnabled() {
+  return getSetting("pcSnapshot") ? takeSnapshot() : null;
+}
+
 export async function startRecording(nameArg) {
   if (!game.user.isGM) return;
   if (isBusy()) return;
@@ -83,7 +88,9 @@ export async function startRecording(nameArg) {
     const name = nameArg?.trim() || await askSessionName();
     if (!name || isRecording()) return;
     const sessionId = foundry.utils.randomID();
-    const msg = await postGmLog(`● 기록 시작 — ${name}`, { kind: "marker", action: "start", sessionId, name });
+    const msg = await postGmLog(`● 기록 시작 — ${name}`, {
+      kind: "marker", action: "start", sessionId, name, snapshot: snapshotIfEnabled()
+    });
     await game.settings.set(MODULE_ID, "recordingState", {
       active: true, sessionId, name, startedAt: msg?.timestamp ?? Date.now()
     });
@@ -103,7 +110,8 @@ export async function stopRecording() {
   setPending(true);
   try {
     await postGmLog(`■ 기록 종료 — ${state.name}`, {
-      kind: "marker", action: "end", sessionId: state.sessionId, name: state.name
+      kind: "marker", action: "end", sessionId: state.sessionId, name: state.name,
+      snapshot: snapshotIfEnabled()
     });
     await game.settings.set(MODULE_ID, "recordingState", { active: false, lastSessionId: state.sessionId });
   } catch (err) {
